@@ -110,7 +110,8 @@ export class WavyContextService {
   }
 
   receive(event: MessageEvent): void {
-    if (event.origin !== location.origin || !event.data?.type) return;
+    if (event.origin !== location.origin || !event.data?.type
+      || !Array.from(document.querySelectorAll('iframe[title="Module Wavy"]')).some(frame => (frame as HTMLIFrameElement).contentWindow === event.source)) return;
     if (event.data.type === 'WAVY_SESSION_CHANGED' && Array.from(document.querySelectorAll('iframe')).some(frame => frame.contentWindow === event.source))
       this.getSession().pipe(switchMap(() => this.loadProfile())).subscribe({ error: () => this.clearSession() });
     if (event.data.type === 'WAVY_CONTEXT_REQUEST') this.broadcast('WAVY_CONTEXT_CHANGED');

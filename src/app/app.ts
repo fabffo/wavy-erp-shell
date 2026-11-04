@@ -3,6 +3,7 @@ import { Component, HostListener, computed, effect, inject, signal, untracked } 
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
+import { embeddedShellRecovery, moduleFrameUrl, shellReturnUrl } from './core/module-navigation';
 import { PwaIntegrationService } from './core/pwa-integration.service';
 import { WavyContextService } from './core/wavy-context.service';
 import { ErpDashboard, GlobalNotification, GlobalSearchResult, WavyGlobalDataService } from './core/wavy-global-data.service';
@@ -13,6 +14,7 @@ type Breadcrumb = { label: string };
 
 @Component({ selector: 'app-root', standalone: true, imports: [CommonModule, FormsModule], templateUrl: './app.html', styleUrl: './app.scss' })
 export class App {
+  readonly embeddedShell = window.parent !== window;
   readonly context = inject(WavyContextService);
   readonly pwa = inject(PwaIntegrationService);
   readonly pwaAccessible = computed(() => this.pwa.enabled() && ['NOTE_DE_FRAIS', 'SUPER_NOTE_DE_FRAIS'].some(role => this.context.hasRole(role)));
@@ -42,6 +44,11 @@ export class App {
   readonly visibleGroups = computed(() => this.groups.filter((group) => this.context.canAccessModule(group.module) && (!group.roles || group.roles.some((role) => this.context.hasRole(role)))));
 
   constructor() {
+    if (this.embeddedShell) {
+      const recovery = embeddedShellRecovery(location.href, window.frameElement?.getAttribute('src') ?? null, location.origin);
+      if (recovery) (recovery.top ? window.top : window)?.location.replace(recovery.url);
+      return;
+    }
     this.context.bootstrap();
     this.route.queryParamMap.subscribe((params) => {
       const module = params.get('module'); const path = params.get('path');
@@ -91,8 +98,7 @@ export class App {
     this.context.login(this.email.trim(), this.password).subscribe({ next: () => {
       this.password = '';
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-      if (returnUrl?.startsWith('/') && !returnUrl.startsWith('//')) void this.router.navigateByUrl(returnUrl);
-      else this.dashboard();
+      void this.router.navigateByUrl(shellReturnUrl(returnUrl, location.origin));
     }});
   }
   logout(): void { this.profileOpen.set(false); this.frame.set(null); this.context.logout(); this.router.navigate(['/connexion']); }
@@ -127,18 +133,18 @@ export class App {
   private setFrame(module: string, path: string, label: string): void {
     if (this.context.loading() || (module === 'pwa' && this.pwa.loading())) { this.pendingEntry = { module, path, label }; return; }
     if (!this.context.canAccessModule(module) || (module === 'pwa' && !this.pwaAccessible())) { this.accessDenied.set(`Accès au module ${module} non autorisé.`); this.dashboard(); return; }
+    const url = moduleFrameUrl(module, path, location.origin);
+    if (!url) { this.dashboard(); return; }
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
     if (module !== this.currentModule || normalizedPath !== this.currentPath) {
       this.currentModule = module; this.currentPath = normalizedPath;
-      const url = module === 'pwa' ? `/pwa${normalizedPath}` : `/modules/${module}${normalizedPath}`;
-      if (module === 'pwa' && !new URL(url, location.origin).pathname.startsWith('/pwa/')) { this.dashboard(); return; }
       this.frame.set(this.sanitizer.bypassSecurityTrustResourceUrl(url));
     }
     this.currentLabel.set(label); this.breadcrumbs.set(this.buildBreadcrumbs(module, normalizedPath, label));
   }
 
   private syncModuleRoute(detail: { module?: string; path?: string; label?: string }): void {
-    if (!detail.module || !detail.path || detail.module !== this.currentModule) return;
+    if (!detail.module || !detail.path || detail.module !== this.currentModule || !moduleFrameUrl(detail.module, detail.path, location.origin)) return;
     const path = detail.path.startsWith('/') ? detail.path : `/${detail.path}`;
     this.currentPath = path;
     const label = detail.label || this.routeLabel(path);

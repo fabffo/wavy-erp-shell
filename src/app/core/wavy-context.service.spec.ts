@@ -149,3 +149,20 @@ describe('WavyContextService', () => {
     expect(service.authError()).toContain('rattaché à un tenant');
   });
 });
+
+describe('Messages de navigation du module actif', () => {
+  it('ignore les fenêtres étrangères et accepte seulement l’iframe de module', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(WavyContextService);
+    const frame = document.createElement('iframe'); frame.title = 'Module Wavy'; document.body.append(frame);
+    const listener = vi.fn(); window.addEventListener('wavy:navigate', listener);
+    const data = { type: 'WAVY_NAVIGATE', module: 'factures', path: '/factures/ventes' };
+    try {
+      service.receive(new MessageEvent('message', { origin: location.origin, source: window, data }));
+      service.receive(new MessageEvent('message', { origin: 'https://autre.invalid', source: frame.contentWindow!, data }));
+      expect(listener).not.toHaveBeenCalled();
+      service.receive(new MessageEvent('message', { origin: location.origin, source: frame.contentWindow!, data }));
+      expect(listener).toHaveBeenCalledOnce();
+    } finally { window.removeEventListener('wavy:navigate', listener); frame.remove(); }
+  });
+});
