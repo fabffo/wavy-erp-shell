@@ -34,7 +34,7 @@ export function shellReturnUrl(value: unknown, origin: string): string {
     const mounted = url.pathname.match(/^\/modules\/(socle|tiers|contrats|factures|tresorerie)(\/.*)$/);
     const root = url.pathname.split('/')[1];
     const owners: Record<string, string> = {
-      factures: 'factures', salaires: 'factures', 'notes-frais': 'factures', 'dashboard-financier': 'factures',
+      factures: 'factures', salaires: 'factures', 'parametrage-salaires': 'factures', 'notes-frais': 'factures', 'dashboard-financier': 'factures',
       tiers: 'tiers', contacts: 'tiers', contrats: 'contrats', references: 'contrats', tresorerie: 'tresorerie',
       tenants: 'socle', contexte: 'socle', utilisateurs: 'socle', parametres: 'socle', compteurs: 'socle', roles: 'socle',
     };

@@ -39,7 +39,11 @@ export class App {
     { label: 'Contrats', icon: '▣', module: 'contrats', entries: [['Tous les contrats', '/contrats'], ['Contrats clients', '/contrats?type=CLIENT'], ['Contrats fournisseurs', '/contrats?type=FOURNISSEUR'], ['Références contractuelles', '/references']].map(([label, path]) => ({ label, module: 'contrats', path })) },
     { label: 'Factures', icon: '▤', module: 'factures', entries: [['Dashboard financier', '/dashboard-financier'], ['Factures de vente', '/factures/ventes'], ["Factures d’achat", '/factures/achats'], ['Salaires', '/salaires'], ['Notes de frais', '/notes-frais'], ['Extraction IA', '/factures/achats?mode=extraction']].map(([label, path]) => ({ label, module: 'factures', path })) },
     { label: 'Trésorerie', icon: '◫', module: 'tresorerie', entries: [['Tableau de bord', 'dashboard'], ['Comptes bancaires', 'comptes'], ['Import relevés', 'import'], ['Opérations bancaires', 'operations'], ['Rapprochement bancaire', 'rapprochements'], ['Pièces de rapprochement', 'pieces-rapprochement'], ['Factures échéances', 'factures-echeances'], ['Balance âgée', 'balance-agee'], ['Prévisionnel', 'previsionnel']].map(([label, view]) => ({ label, module: 'tresorerie', path: `/tresorerie?vue=${view}` })) },
-    { label: 'Administration', icon: '⚙', module: 'socle', roles: ['ADMIN_TENANT', 'ADMIN_PLATEFORME'], entries: [['Tenant', '/tenants'], ['Sociétés', '/contexte'], ['Utilisateurs', '/utilisateurs'], ['Paramètres', '/parametres'], ['Compteurs', '/compteurs']].map(([label, path]) => ({ label, module: 'socle', path })) },
+    { label: 'Administration', icon: '⚙', module: 'socle', roles: ['ADMIN_TENANT', 'ADMIN_PLATEFORME'], entries: [
+      ...[['Tenant', '/tenants'], ['Sociétés', '/contexte'], ['Utilisateurs', '/utilisateurs'], ['Paramètres', '/parametres'], ['Compteurs', '/compteurs']]
+        .map(([label, path]) => ({ label, module: 'socle', path })),
+      { label: 'Paramétrage des salaires', module: 'factures', path: '/parametrage-salaires/maquette' },
+    ] },
   ];
   readonly visibleGroups = computed(() => this.groups.filter((group) => this.context.canAccessModule(group.module) && (!group.roles || group.roles.some((role) => this.context.hasRole(role)))));
 
@@ -153,6 +157,9 @@ export class App {
   }
 
   private buildBreadcrumbs(module: string, path: string, label: string): Breadcrumb[] {
+    if (module === 'factures' && path.split('?')[0] === '/parametrage-salaires/maquette') {
+      return [{ label: 'Administration' }, { label: 'Paramétrage des salaires' }, { label: 'Maquette des lignes de salaire' }];
+    }
     const moduleLabels: Record<string, string> = { pwa: 'Mobile PWA', socle: 'Administration', tiers: 'Tiers', contrats: 'Contrats', factures: 'Factures', tresorerie: 'Trésorerie' };
     const crumbs: Breadcrumb[] = [{ label: moduleLabels[module] ?? module }];
     const routeLabel = this.routeLabel(path);
@@ -167,7 +174,7 @@ export class App {
       [/^\/factures\/ventes\/\d+/, 'Facture de vente'], [/^\/factures\/ventes/, 'Factures de vente'],
       [/^\/factures\/achats\/\d+/, "Facture d’achat"], [/^\/factures\/achats/, "Factures d’achat"],
       [/^\/tiers\/\d+/, 'Fiche tiers'], [/^\/tiers/, 'Tiers'], [/^\/contrats\/\d+/, 'Fiche contrat'], [/^\/contrats/, 'Contrats'],
-      [/^\/salaires/, 'Salaires'], [/^\/notes-frais/, 'Notes de frais'], [/^\/dashboard-financier/, 'Dashboard financier'], [/^\/tresorerie/, 'Trésorerie'],
+      [/^\/parametrage-salaires\/maquette$/, 'Maquette des lignes de salaire'], [/^\/salaires/, 'Salaires'], [/^\/notes-frais/, 'Notes de frais'], [/^\/dashboard-financier/, 'Dashboard financier'], [/^\/tresorerie/, 'Trésorerie'],
     ];
     return labels.find(([pattern]) => pattern.test(clean))?.[1] ?? clean.split('/').filter(Boolean).at(-1)?.replaceAll('-', ' ') ?? 'Module';
   }
